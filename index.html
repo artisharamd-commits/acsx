@@ -1,0 +1,1302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Pixel Clash Royale</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+        body {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Press Start 2P', cursive;
+            touch-action: none;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        canvas {
+            background-color: transparent;
+            image-rendering: smooth;
+            box-shadow: 0 0 40px rgba(59,130,246,0.3), 0 10px 30px rgba(2,6,23,0.8);
+            max-width: 100%;
+            max-height: 100%;
+            border-radius: 16px;
+            border: 2px solid rgba(59,130,246,0.2);
+        }
+
+        /* UI Overlays */
+        .ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .card-dock {
+            pointer-events: auto;
+            background: linear-gradient(0deg, rgba(0,0,0,0.5), rgba(0,0,0,0.2));
+            padding: 12px;
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            align-items: flex-end;
+            padding-bottom: 22px;
+            border-top: 1px solid rgba(59,130,246,0.1);
+        }
+
+        .card {
+            width: 80px;
+            height: 100px;
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%);
+            border: 2px solid rgba(96,165,250,0.2);
+            border-radius: 14px;
+            position: relative;
+            cursor: pointer;
+            transition: all 0.2s cubic-bezier(0.34,1.56,0.64,1);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            box-shadow: 0 8px 20px rgba(59,130,246,0.2), inset 0 1px 2px rgba(255,255,255,0.08);
+        }
+
+        .card:hover {
+            transform: translateY(-6px);
+            box-shadow: 0 12px 32px rgba(59,130,246,0.35), inset 0 1px 2px rgba(255,255,255,0.12);
+            border-color: rgba(96,165,250,0.4);
+        }
+
+        .card.selected {
+            transform: translateY(-14px) scale(1.08);
+            box-shadow: 0 16px 40px rgba(251,191,36,0.4), 0 0 20px rgba(251,191,36,0.25), inset 0 1px 4px rgba(255,255,255,0.15);
+            border-color: rgba(251,191,36,0.6);
+            background: linear-gradient(135deg, #1a1f2e 0%, #2d3748 50%, #1a1f2e 100%);
+        }
+
+        .card.disabled {
+            filter: grayscale(1);
+            opacity: 0.7;
+        }
+
+        .card-cost {
+            position: absolute;
+            top: -5px;
+            left: -5px;
+            background: #d946ef;
+            color: white;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            border: 2px solid #222;
+            z-index: 10;
+        }
+
+        .card-img {
+            font-size: 30px;
+            margin-bottom: 5px;
+        }
+
+        .card-name {
+            font-size: 8px;
+            color: white;
+            line-height: 1.2;
+        }
+
+        .elixir-bar-container {
+            width: 100%;
+            height: 24px;
+            background: linear-gradient(180deg, rgba(0,0,0,0.6) 0%, rgba(0,0,0,0.4) 100%);
+            margin-top: 12px;
+            border: 1.5px solid rgba(125,58,237,0.3);
+            position: relative;
+            border-radius: 6px;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.4);
+        }
+
+        .elixir-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #06b6d4 0%, #0ea5e9 25%, #7c3aed 50%, #d946ef 75%, #ec4899 100%);
+            width: 0%;
+            transition: width 350ms cubic-bezier(0.25,0.46,0.45,0.94);
+            box-shadow: inset 0 1px 3px rgba(255,255,255,0.3), 0 0 10px rgba(236,72,153,0.4);
+            border-radius: 5px;
+        }
+
+        .clan-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: linear-gradient(135deg, rgba(255,71,87,0.08) 0%, rgba(255,71,87,0.03) 100%);
+            padding: 8px 14px;
+            border-radius: 999px;
+            border: 1.5px solid rgba(255,71,87,0.4);
+            font-size: 11px;
+            color: #ff6b7a;
+            pointer-events: auto;
+            font-weight: bold;
+            box-shadow: 0 4px 12px rgba(255,71,87,0.15), inset 0 1px 2px rgba(255,255,255,0.1);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .clan-badge:nth-child(3) {
+            background: linear-gradient(135deg, rgba(59,130,246,0.08) 0%, rgba(59,130,246,0.03) 100%);
+            border-color: rgba(59,130,246,0.4);
+            color: #60a5fa;
+            box-shadow: 0 4px 12px rgba(59,130,246,0.15), inset 0 1px 2px rgba(255,255,255,0.1);
+        }
+
+        .clan-icon { font-size: 18px; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3)); }
+        
+        .elixir-text {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 10px;
+            color: #fff;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.8), 0 0 8px rgba(236,72,153,0.5);
+            font-weight: bold;
+        }
+
+        #message-overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: linear-gradient(135deg, rgba(0,0,0,0.9) 0%, rgba(15,23,42,0.95) 100%);
+            padding: 30px 40px;
+            border: 2px solid rgba(34,197,94,0.5);
+            border-radius: 16px;
+            text-align: center;
+            color: white;
+            display: none;
+            pointer-events: auto;
+            z-index: 100;
+            box-shadow: 0 20px 60px rgba(34,197,94,0.2), inset 0 1px 2px rgba(255,255,255,0.1);
+        }
+
+        .pause-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            display: none;
+            pointer-events: auto;
+            z-index: 50;
+            backdrop-filter: blur(2px);
+        }
+
+        .settings-btn {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            width: 44px;
+            height: 44px;
+            background: linear-gradient(135deg, rgba(34,197,94,0.15) 0%, rgba(34,197,94,0.05) 100%);
+            border: 2px solid rgba(34,197,94,0.3);
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            transition: all 0.2s;
+            pointer-events: auto;
+            z-index: 30;
+            box-shadow: 0 4px 12px rgba(34,197,94,0.1);
+        }
+
+        .settings-btn:hover {
+            background: linear-gradient(135deg, rgba(34,197,94,0.25) 0%, rgba(34,197,94,0.1) 100%);
+            border-color: rgba(34,197,94,0.5);
+            transform: scale(1.08);
+            box-shadow: 0 6px 20px rgba(34,197,94,0.2);
+        }
+
+        .settings-btn:active {
+            transform: scale(0.95);
+        }
+
+        .btn {
+            background: #3b82f6;
+            border: none;
+            padding: 10px 20px;
+            color: white;
+            font-family: inherit;
+            margin-top: 10px;
+            cursor: pointer;
+            border: 2px solid #1d4ed8;
+        }
+        
+        .btn:hover { background: #2563eb; }
+
+        /* Floating text for damage */
+        .floater {
+            position: absolute;
+            color: white;
+            font-weight: bold;
+            font-size: 12px;
+            text-shadow: 1px 1px 0 #000;
+            pointer-events: none;
+            animation: floatUp 1s ease-out forwards;
+        }
+
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translateY(0) scale(1); }
+            100% { opacity: 0; transform: translateY(-40px) scale(0.8); }
+        }
+
+        @keyframes cardPulse {
+            0%, 100% { box-shadow: 0 6px 12px rgba(59,130,246,0.2); }
+            50% { box-shadow: 0 8px 20px rgba(59,130,246,0.35); }
+        }
+
+        .card.disabled {
+            filter: grayscale(0.6) brightness(0.6);
+            opacity: 0.65;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+    
+    <div class="ui-layer">
+        <!-- Top Info -->
+        <div class="p-2 flex justify-between items-center text-white text-xs drop-shadow-md">
+            <div class="clan-badge">
+                <div class="clan-icon">🏰</div>
+                <div class="clan-name">Red Clan</div>
+            </div>
+            <div id="timer">03:00</div>
+            <div class="clan-badge">
+                <div class="clan-icon">🛡️</div>
+                <div class="clan-name">Blue Clan</div>
+            </div>
+        </div>
+
+        <!-- Bottom Card Dock -->
+        <div class="flex flex-col w-full">
+            <!-- Elixir Bar -->
+            <div class="px-2 w-full max-w-md mx-auto">
+                <div class="elixir-bar-container">
+                    <div id="elixir-fill" class="elixir-fill"></div>
+                    <div id="elixir-text" class="elixir-text">5/10</div>
+                </div>
+            </div>
+
+            <div class="card-dock" id="card-dock">
+                <!-- Cards injected by JS -->
+            </div>
+        </div>
+    </div>
+
+    <div class="pause-overlay" id="pause-overlay"></div>
+    <button class="settings-btn" id="settings-btn" onclick="togglePause()">⚙️</button>
+    <div id="message-overlay">
+        <h1 id="msg-title" class="text-xl mb-4 text-yellow-400">PIXEL CLASH</h1>
+        <p id="msg-desc" class="text-xs mb-4">Destroy the enemy King Tower!</p>
+        <button class="btn" onclick="startGame()">BATTLE!</button>
+    </div>
+</div>
+
+<script>
+/**
+ * PIXEL CLASH ROYALE
+ * A single-file implementation using Canvas API.
+ * * Core Logic:
+ * - Entities (Units, Towers)
+ * - Pathfinding (Simple lane logic)
+ * - Game Loop
+ */
+
+// --- Constants & Config ---
+const CANVAS_WIDTH = 360;  // Internal low-res width
+const CANVAS_HEIGHT = 640; // Internal low-res height
+const FPS = 60;
+const TICK_RATE = 1000 / FPS;
+
+const TEAMS = { PLAYER: 'player', ENEMY: 'enemy' };
+const LANES = { LEFT: 'left', RIGHT: 'right' };
+
+// Map details
+const MAP_CONFIG = {
+    bridgeY: CANVAS_HEIGHT / 2,
+    riverHeight: 40,
+    bridgeWidth: 40,
+    laneOffset: 80, // Distance from center X
+};
+
+// Unit Definitions
+const UNIT_TYPES = {
+    KNIGHT: {
+        id: 'knight', name: 'Knight', cost: 3, hp: 600, dmg: 75, speed: 1.0, range: 20, hitSpeed: 1000, 
+        icon: '⚔️', color: '#3b82f6', aura: '#60a5fa', type: 'ground', targets: 'ground', size: 16
+    },
+    ARCHER: {
+        id: 'archer', name: 'Archer', cost: 3, hp: 250, dmg: 45, speed: 1.1, range: 100, hitSpeed: 800, 
+        icon: '🏹', color: '#10b981', aura: '#34d399', type: 'ground', targets: 'all', size: 14
+    },
+    GIANT: {
+        id: 'giant', name: 'Giant', cost: 5, hp: 1600, dmg: 120, speed: 0.6, range: 20, hitSpeed: 1500, 
+        icon: '💪', color: '#f97316', aura: '#fb923c', type: 'ground', targets: 'building', size: 22
+    },
+    SKELETON: {
+        id: 'skeleton', name: 'Skelly', cost: 1, hp: 80, dmg: 30, speed: 1.4, range: 15, hitSpeed: 600,
+        icon: '💀', color: '#f87171', aura: '#fca5a5', type: 'ground', targets: 'ground', size: 10
+    },
+    FIREBALL: {
+        id: 'fireball', name: 'Fireball', cost: 4, hp: 1, dmg: 200, speed: 2.0, range: 200, hitSpeed: 0, 
+        icon: '🔥', color: '#ff6b35', aura: '#ff8c42', type: 'spell', targets: 'all', size: 12, isSpell: true, aoe: 40
+    },
+    ARROW: {
+        id: 'arrow', name: 'Arrow', cost: 2, hp: 1, dmg: 80, speed: 2.5, range: 300, hitSpeed: 0, 
+        icon: '⬆️', color: '#fbbf24', aura: '#fcd34d', type: 'spell', targets: 'all', size: 8, isSpell: true, aoe: 20
+    }
+};
+
+const TOWERS = {
+    PRINCESS: { hp: 1400, dmg: 50, range: 120, hitSpeed: 800, size: 24, color: '#fbbf24', glow: '#f59e0b' },
+    KING: { hp: 2400, dmg: 60, range: 120, hitSpeed: 1000, size: 30, color: '#f59e0b', glow: '#f97316' }
+};
+
+// --- Game State ---
+let canvas, ctx;
+let lastTime = 0;
+let gameRunning = false;
+let gamePaused = false;
+let entities = [];
+let projectiles = [];
+let particles = []; // For death effects
+let elixir = 5;
+let enemyElixir = 5;
+let gameTime = 180; // 3 minutes
+let selectedCard = null;
+let spawnTimer = 0;
+
+// Deck
+const DECK = ['KNIGHT', 'ARCHER', 'GIANT', 'SKELETON', 'FIREBALL', 'ARROW'];
+
+// --- Initialization ---
+window.onload = () => {
+    canvas = document.getElementById('gameCanvas');
+    ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = true;
+    ctx.lineJoin = 'round';
+    
+    // Set internal resolution
+    canvas.width = CANVAS_WIDTH;
+    canvas.height = CANVAS_HEIGHT;
+
+    // Handle clicks
+    canvas.addEventListener('pointerdown', handleInput);
+    
+    // Initial render
+    renderCards();
+    draw(); 
+    
+    // Show start screen
+    document.getElementById('message-overlay').style.display = 'block';
+};
+
+function startGame() {
+    document.getElementById('message-overlay').style.display = 'none';
+    gamePaused = false;
+    resetGame();
+    gameRunning = true;
+    requestAnimationFrame(gameLoop);
+}
+
+function resetGame() {
+    entities = [];
+    projectiles = [];
+    particles = [];
+    elixir = 5;
+    enemyElixir = 5;
+    gameTime = 180;
+    spawnTimer = 0;
+
+    // Create Towers
+    // Player
+    addEntity(new Tower(TEAMS.PLAYER, 'king', CANVAS_WIDTH/2, CANVAS_HEIGHT - 50));
+    addEntity(new Tower(TEAMS.PLAYER, 'princess', CANVAS_WIDTH/2 - MAP_CONFIG.laneOffset, CANVAS_HEIGHT - 120));
+    addEntity(new Tower(TEAMS.PLAYER, 'princess', CANVAS_WIDTH/2 + MAP_CONFIG.laneOffset, CANVAS_HEIGHT - 120));
+
+    // Enemy
+    addEntity(new Tower(TEAMS.ENEMY, 'king', CANVAS_WIDTH/2, 50));
+    addEntity(new Tower(TEAMS.ENEMY, 'princess', CANVAS_WIDTH/2 - MAP_CONFIG.laneOffset, 120));
+    addEntity(new Tower(TEAMS.ENEMY, 'princess', CANVAS_WIDTH/2 + MAP_CONFIG.laneOffset, 120));
+}
+
+// --- Core Classes ---
+
+class Entity {
+    constructor(team, x, y, size) {
+        this.id = Math.random().toString(36).substr(2, 9);
+        this.team = team;
+        this.x = x;
+        this.y = y;
+        this.size = size;
+        this.dead = false;
+        this.maxHp = 100;
+        this.hp = 100;
+        this.isBuilding = false;
+        this.radius = size / 2;
+    }
+
+    takeDamage(amount) {
+        this.hp -= amount;
+        spawnFloater(Math.round(amount), this.x, this.y - 10, '#ff4444');
+        if (this.hp <= 0) {
+            this.hp = 0;
+            this.dead = true;
+            this.onDeath();
+        }
+    }
+
+    onDeath() {
+        // Spawn particles
+        for(let i=0; i<5; i++) {
+            particles.push({
+                x: this.x, y: this.y,
+                vx: (Math.random()-0.5)*4, vy: (Math.random()-0.5)*4,
+                life: 1.0, color: this.team === TEAMS.PLAYER ? '#3b82f6' : '#ef4444'
+            });
+        }
+        
+        // Game Over Check
+        if (this instanceof Tower && this.type === 'king') {
+            endGame(this.team === TEAMS.ENEMY ? 'VICTORY!' : 'DEFEAT!');
+        }
+    }
+}
+
+class Tower extends Entity {
+    constructor(team, type, x, y) {
+        const stats = type === 'king' ? TOWERS.KING : TOWERS.PRINCESS;
+        super(team, x, y, stats.size);
+        this.type = type; // 'king' or 'princess'
+        this.isBuilding = true;
+        this.maxHp = stats.hp;
+        this.hp = stats.hp;
+        this.dmg = stats.dmg;
+        this.range = stats.range;
+        this.hitSpeed = stats.hitSpeed;
+        this.lastAttack = 0;
+        
+        // Visual offset
+        this.color = team === TEAMS.PLAYER ? '#60a5fa' : '#f87171';
+    }
+
+    update(dt, time) {
+        if (this.dead) return;
+
+        // Find target
+        if (time - this.lastAttack > this.hitSpeed) {
+            const target = findNearestEnemy(this, this.range);
+            if (target) {
+                // Shoot
+                projectiles.push(new Projectile(this, target, this.dmg));
+                this.lastAttack = time;
+            }
+        }
+    }
+
+    draw(ctx) {
+        const stats = this.type === 'king' ? TOWERS.KING : TOWERS.PRINCESS;
+        
+        // Lighter glow effect
+        ctx.shadowColor = this.team === TEAMS.PLAYER ? 'rgba(96,165,250,0.3)' : 'rgba(248,113,113,0.3)';
+        ctx.shadowBlur = 12;
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = 0;
+        
+        ctx.fillStyle = this.team === TEAMS.PLAYER ? '#3b82f6' : '#ef4444';
+        const s = this.size;
+        ctx.fillRect(this.x - s/2, this.y - s/2, s, s);
+        
+        // Inner highlight with bright green accent
+        ctx.fillStyle = this.team === TEAMS.PLAYER ? '#60a5fa' : '#f87171';
+        ctx.fillRect(this.x - s/3, this.y - s/3, s*0.66, s*0.66);
+
+        // Bright green accent line
+        ctx.strokeStyle = '#22c55e';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(this.x - s/2 + 2, this.y - s/2 + 2, s - 4, s - 4);
+        
+        ctx.shadowColor = 'transparent';
+        ctx.shadowBlur = 0;
+        
+        // Top Detail
+        ctx.fillStyle = this.team === TEAMS.PLAYER ? '#1e3a8a' : '#7f1d1d';
+        const topSize = this.size * 0.6;
+        ctx.fillRect(this.x - topSize/2, this.y - this.size/2 - 5, topSize, 10);
+
+        // Crown for King
+        if (this.type === 'king') {
+            ctx.fillStyle = '#fbbf24';
+            ctx.font = '18px serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('👑', this.x, this.y - this.size/2 - 8);
+        }
+
+        // Health Bar
+        drawHealthBar(ctx, this.x, this.y - this.size, this.hp, this.maxHp, 40);
+    }
+}
+
+class Unit extends Entity {
+    constructor(team, typeKey, x, y) {
+        const stats = UNIT_TYPES[typeKey];
+        super(team, x, y, stats.size);
+        this.typeKey = typeKey;
+        this.stats = stats;
+        this.hp = stats.hp;
+        this.maxHp = stats.hp;
+        this.dmg = stats.dmg;
+        this.speed = stats.speed;
+        this.range = stats.range;
+        this.hitSpeed = stats.hitSpeed;
+        this.targets = stats.targets; // 'ground', 'building', 'all'
+        
+        this.lastAttack = 0;
+        this.state = 'moving'; // 'moving', 'attacking'
+        this.target = null;
+        
+        // Pathfinding: Which lane are we in?
+        this.lane = x < CANVAS_WIDTH / 2 ? 'left' : 'right';
+    }
+
+    update(dt, time) {
+        if (this.dead) return;
+
+        // 1. Behavior Logic
+        
+        // Find Target Logic
+        let searchRange = 150; // Aggro range
+        if (this.stats.targets === 'building') searchRange = 9999; // Giants see buildings everywhere
+
+        // Check if current target is still valid
+        if (this.target && (this.target.dead || getDist(this, this.target) > searchRange + this.range)) {
+            this.target = null;
+            this.state = 'moving';
+        }
+
+        // If no target, scan
+        if (!this.target) {
+            this.target = findTargetForUnit(this, searchRange);
+        }
+
+        // Action
+        if (this.target) {
+            const dist = getDist(this, this.target);
+            if (dist <= this.range + this.target.size/2) {
+                this.state = 'attacking';
+                if (time - this.lastAttack > this.hitSpeed) {
+                    this.attack(this.target);
+                    this.lastAttack = time;
+                }
+            } else {
+                this.state = 'moving';
+                this.moveTowards(this.target.x, this.target.y);
+            }
+        } else {
+            // No enemies nearby, move towards enemy King tower via bridge
+            this.state = 'moving';
+            this.advanceLane();
+        }
+
+        // Collision separation (very simple)
+        resolveCollisions(this);
+    }
+
+    attack(target) {
+        // Melee or Ranged?
+        if (this.stats.range > 30) {
+            projectiles.push(new Projectile(this, target, this.dmg));
+        } else {
+            // Melee immediate damage
+            // Small bump animation
+            this.x += (target.x - this.x) * 0.1;
+            this.y += (target.y - this.y) * 0.1;
+            setTimeout(() => target.takeDamage(this.dmg), 200);
+        }
+    }
+
+    moveTowards(tx, ty) {
+        const dx = tx - this.x;
+        const dy = ty - this.y;
+        const dist = Math.sqrt(dx*dx + dy*dy);
+        
+        if (dist > 0) {
+            this.x += (dx / dist) * this.speed;
+            this.y += (dy / dist) * this.speed;
+        }
+    }
+
+    advanceLane() {
+        // Determine waypoints based on team and lane
+        // River Y is CANVAS_HEIGHT/2
+        
+        let targetY;
+        let bridgeX = this.lane === 'left' ? CANVAS_WIDTH/2 - MAP_CONFIG.laneOffset : CANVAS_WIDTH/2 + MAP_CONFIG.laneOffset;
+
+        if (this.team === TEAMS.PLAYER) {
+            // Moving UP
+            // If below river, aim for bridge
+            if (this.y > MAP_CONFIG.bridgeY + 20) {
+                this.moveTowards(bridgeX, MAP_CONFIG.bridgeY);
+            } else {
+                // Aim for King Tower (approx)
+                this.moveTowards(CANVAS_WIDTH/2, 50);
+            }
+        } else {
+            // Moving DOWN
+            if (this.y < MAP_CONFIG.bridgeY - 20) {
+                this.moveTowards(bridgeX, MAP_CONFIG.bridgeY);
+            } else {
+                this.moveTowards(CANVAS_WIDTH/2, CANVAS_HEIGHT - 50);
+            }
+        }
+    }
+
+    draw(ctx) {
+        const s = this.size;
+        const t = Date.now() / 220;
+        const bob = Math.sin(t + this.x * 0.02) * 1.4;
+
+        // Subtle shadow
+        ctx.fillStyle = 'rgba(0,0,0,0.2)';
+        ctx.beginPath();
+        ctx.ellipse(this.x, this.y + s*0.65, s*0.7, s*0.3, 0, 0, Math.PI*2);
+        ctx.fill();
+
+        // Body glow aura (lighter)
+        ctx.globalAlpha = 0.25;
+        ctx.fillStyle = this.stats.aura || (this.team === TEAMS.PLAYER ? '#60a5fa' : '#fb7185');
+        ctx.beginPath();
+        ctx.arc(this.x, this.y + bob, s*0.75, 0, Math.PI*2);
+        ctx.fill();
+        ctx.globalAlpha = 1.0;
+
+        ctx.save();
+        ctx.translate(this.x, this.y + bob);
+        const scale = this.state === 'attacking' ? 1.08 : 1.0;
+        ctx.scale(scale, scale);
+
+        // Main body
+        ctx.fillStyle = this.stats.color;
+        ctx.beginPath();
+        ctx.arc(0, 0, s/2, 0, Math.PI*2);
+        ctx.fill();
+
+        // Highlight
+        ctx.fillStyle = this.stats.aura || (this.team === TEAMS.PLAYER ? '#93c5fd' : '#fca5a5');
+        ctx.beginPath();
+        ctx.arc(-s/6, -s/6, s/4.5, 0, Math.PI*2);
+        ctx.fill();
+
+        // Bright green accent ring
+        ctx.strokeStyle = '#22c55e';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, s/2 + 1, 0, Math.PI*2);
+        ctx.stroke();
+
+        // Border
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = this.team === TEAMS.PLAYER ? 'rgba(30,58,138,0.6)' : 'rgba(127,29,29,0.6)';
+        ctx.beginPath();
+        ctx.arc(0, 0, s/2, 0, Math.PI*2);
+        ctx.stroke();
+
+        // Icon
+        ctx.font = `${Math.max(14, s-2)}px serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(this.stats.icon, 0, 0);
+
+        ctx.restore();
+
+        // Health Bar (only if hurt)
+        if (this.hp < this.maxHp) {
+            drawHealthBar(ctx, this.x, this.y - s, this.hp, this.maxHp, 24);
+        }
+    }
+}
+
+class Projectile {
+    constructor(source, target, dmg, aoe = 0) {
+        this.x = source.x;
+        this.y = source.y;
+        this.target = target;
+        this.dmg = dmg;
+        this.aoe = aoe; // Area of Effect radius
+        this.speed = 4;
+        this.dead = false;
+        this.color = source.team === TEAMS.PLAYER ? '#60a5fa' : '#f87171';
+    }
+
+    update() {
+        if (this.dead) return;
+        
+        const dx = this.target.x - this.x;
+        const dy = this.target.y - this.y;
+        const dist = Math.sqrt(dx*dx + dy*dy);
+
+        if (dist < this.speed + 2) {
+            // Hit
+            if (this.aoe > 0) {
+                // AoE explosion damage
+                this.explode();
+            } else {
+                this.target.takeDamage(this.dmg);
+            }
+            this.dead = true;
+            
+            // Hit effect
+            for(let i = 0; i < 12; i++) {
+                particles.push({
+                    x: this.x, y: this.y, life: 0.8, 
+                    vx: (Math.random()-0.5)*4, vy: (Math.random()-0.5)*4,
+                    color: this.color
+                });
+            }
+        } else {
+            this.x += (dx / dist) * this.speed;
+            this.y += (dy / dist) * this.speed;
+        }
+    }
+
+    explode() {
+        // AoE damage to all enemies in radius
+        entities.forEach(e => {
+            if (e.team !== (this.color.includes('60a5fa') ? TEAMS.PLAYER : TEAMS.ENEMY) && !e.dead) {
+                const d = Math.sqrt((e.x - this.x)**2 + (e.y - this.y)**2);
+                if (d <= this.aoe) {
+                    e.takeDamage(this.dmg * (1 - d / this.aoe));
+                }
+            }
+        });
+    }
+
+    draw(ctx) {
+        // Glow
+        ctx.globalAlpha = 0.5;
+        ctx.fillStyle = this.color;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, 8, 0, Math.PI*2);
+        ctx.fill();
+        ctx.globalAlpha = 1.0;
+
+        // Main projectile with pulsing effect
+        const pulse = Math.sin(Date.now() / 150) * 0.5 + 0.75;
+        ctx.fillStyle = this.color;
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, 5 * pulse, 0, Math.PI*2);
+        ctx.fill();
+
+        // Bright core
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, 2.5, 0, Math.PI*2);
+        ctx.fill();
+    }
+}
+
+// --- Logic Helpers ---
+
+function findNearestEnemy(source, range) {
+    let nearest = null;
+    let minDst = range + 1;
+
+    for (let e of entities) {
+        if (e.team !== source.team && !e.dead) {
+            const d = getDist(source, e);
+            if (d < minDst) {
+                minDst = d;
+                nearest = e;
+            }
+        }
+    }
+    return nearest;
+}
+
+function findTargetForUnit(unit, range) {
+    // Priority: Buildings (if Giant), Units, Towers
+    let candidates = entities.filter(e => e.team !== unit.team && !e.dead);
+    
+    // Filter for building targeting
+    if (unit.stats.targets === 'building') {
+        candidates = candidates.filter(e => e.isBuilding);
+    }
+
+    let nearest = null;
+    let minDst = 9999;
+
+    for (let e of candidates) {
+        const d = getDist(unit, e);
+        if (d < minDst) {
+            minDst = d;
+            nearest = e;
+        }
+    }
+    
+    return nearest;
+}
+
+function getDist(e1, e2) {
+    const dx = e1.x - e2.x;
+    const dy = e1.y - e2.y;
+    return Math.sqrt(dx*dx + dy*dy);
+}
+
+function resolveCollisions(unit) {
+    for (let other of entities) {
+        if (unit !== other && !other.dead && !other.isBuilding && unit.state === 'moving') {
+            const d = getDist(unit, other);
+            const minDist = (unit.size + other.size) / 2; // Reduced distance for overlap allowing
+            
+            if (d < minDist) {
+                const pushX = unit.x - other.x;
+                const pushY = unit.y - other.y;
+                // Normalize and push
+                const len = Math.sqrt(pushX*pushX + pushY*pushY);
+                if (len > 0) {
+                    unit.x += (pushX/len) * 0.5;
+                    unit.y += (pushY/len) * 0.5;
+                }
+            }
+        }
+    }
+}
+
+function drawHealthBar(ctx, x, y, hp, max, width) {
+    // Shadow background
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.fillRect(x - width/2, y, width, 5);
+    
+    // HP fill with gradient
+    const pct = Math.max(0, hp / max);
+    const gradient = ctx.createLinearGradient(x - width/2, y, x + width/2, y);
+    if (pct > 0.5) {
+        gradient.addColorStop(0, '#10b981');
+        gradient.addColorStop(1, '#34d399');
+    } else if (pct > 0.2) {
+        gradient.addColorStop(0, '#f59e0b');
+        gradient.addColorStop(1, '#fbbf24');
+    } else {
+        gradient.addColorStop(0, '#ef4444');
+        gradient.addColorStop(1, '#f87171');
+    }
+    ctx.fillStyle = gradient;
+    ctx.fillRect(x - width/2, y, width * pct, 5);
+
+    // Shine
+    ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x - width/2, y, width * pct, 5);
+}
+
+function drawTree(x, y, scale=1) {
+    // simple stylized tree: trunk + layered foliage
+    const trunkW = 6 * scale;
+    const trunkH = 14 * scale;
+    ctx.fillStyle = '#6b3e1a';
+    ctx.fillRect(x - trunkW/2, y - trunkH, trunkW, trunkH);
+
+    // foliage layers
+    ctx.fillStyle = '#14532d';
+    ctx.beginPath();
+    ctx.ellipse(x, y - trunkH - (8*scale), 18*scale, 14*scale, 0, 0, Math.PI*2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(x - 8*scale, y - trunkH - (2*scale), 14*scale, 10*scale, -0.2, 0, Math.PI*2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(x + 8*scale, y - trunkH - (2*scale), 14*scale, 10*scale, 0.2, 0, Math.PI*2);
+    ctx.fill();
+}
+
+// --- Game Loop ---
+
+function gameLoop(time) {
+    if (!gameRunning) return;
+
+    const dt = time - lastTime;
+    
+    // Update Logic (60 FPS cap for smooth gameplay)
+    if (dt >= 16 && !gamePaused) {
+        lastTime = time;
+        update(dt, time);
+    }
+    
+    // Always draw for smooth visuals
+    draw();
+    requestAnimationFrame(gameLoop);
+}
+
+function update(dt, time) {
+    // 1. Elixir Gen
+    if (Math.floor(time / 2800) > Math.floor((time-dt)/2800)) {
+        if (elixir < 10) elixir++;
+        if (enemyElixir < 10) enemyElixir++;
+        updateUI();
+    }
+
+    // 2. Timer
+    if (Math.floor(time / 1000) > Math.floor((time-dt)/1000)) {
+        gameTime--;
+        document.getElementById('timer').innerText = 
+            `${Math.floor(gameTime/60)}:${(gameTime%60).toString().padStart(2,'0')}`;
+        if (gameTime <= 0) endGame("DRAW!");
+    }
+
+    // 3. Entity Updates
+    entities.forEach(e => e.update(dt, time));
+    projectiles.forEach(p => p.update());
+    
+    // Cleanup
+    entities = entities.filter(e => !e.dead);
+    projectiles = projectiles.filter(p => !p.dead);
+
+    // 7. Particles
+    particles.forEach(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.08; // gravity
+        p.life -= 0.02;
+    });
+    particles = particles.filter(p => p.life > 0);
+
+    // 5. Enemy AI
+    updateAI(time);
+}
+
+// AI Logic
+function updateAI(time) {
+    spawnTimer++;
+    if (spawnTimer > 200 && enemyElixir >= 3) { // Attempt spawn every few seconds
+        spawnTimer = 0;
+        
+        // Simple logic: If player has units in a lane, counter there, else attack random lane
+        // Count units
+        let leftThreat = 0, rightThreat = 0;
+        entities.forEach(e => {
+            if (e.team === TEAMS.PLAYER) {
+                if (e.x < CANVAS_WIDTH/2) leftThreat += e.cost || 2;
+                else rightThreat += e.cost || 2;
+            }
+        });
+
+        // Pick card
+        const cardKey = DECK[Math.floor(Math.random() * DECK.length)];
+        const cardCost = UNIT_TYPES[cardKey].cost;
+
+        if (enemyElixir >= cardCost) {
+            enemyElixir -= cardCost;
+            
+            // Pick lane
+            let laneX = CANVAS_WIDTH/2 + MAP_CONFIG.laneOffset; // Default Right
+            if (leftThreat > rightThreat) laneX = CANVAS_WIDTH/2 - MAP_CONFIG.laneOffset; // Defend left
+            else if (Math.random() > 0.5) laneX = CANVAS_WIDTH/2 - MAP_CONFIG.laneOffset; // Random
+
+            // Spawn pos (Top side)
+            let spawnY = 200 + (Math.random() * 50); 
+            
+            spawnUnit(cardKey, TEAMS.ENEMY, laneX + (Math.random()-0.5)*20, spawnY);
+        }
+    }
+}
+
+// --- Rendering ---
+
+function draw() {
+    // 1. Background (Brown wall + subtle ground)
+    // Wall behind top & bottom towers
+    ctx.fillStyle = '#8b5a2b'; // brown wall base
+    ctx.fillRect(0, 0, CANVAS_WIDTH, 90);
+    ctx.fillRect(0, CANVAS_HEIGHT - 90, CANVAS_WIDTH, 90);
+
+    // Wall texture (planks) - lighter
+    ctx.fillStyle = 'rgba(0,0,0,0.04)';
+    for (let x = 0; x < CANVAS_WIDTH; x += 10) {
+        ctx.fillRect(x, 0, 1, 90);
+        ctx.fillRect(x, CANVAS_HEIGHT - 90, 1, 90);
+    }
+
+    // Ground (central battlefield)
+    ctx.fillStyle = '#5d9732';
+    ctx.fillRect(0, 90, CANVAS_WIDTH, CANVAS_HEIGHT - 180);
+
+    // subtle grass pattern
+    ctx.fillStyle = 'rgba(109,169,60,0.12)';
+    for(let i=0; i<CANVAS_WIDTH; i+=24) {
+        for(let j=90; j<CANVAS_HEIGHT-90; j+=24) {
+            if ((i+j)%48 === 0) ctx.fillRect(i,j,12,12);
+        }
+    }
+
+    // Trees near lanes
+    drawTree(60, MAP_CONFIG.bridgeY - 20, 1.0);
+    drawTree(CANVAS_WIDTH-60, MAP_CONFIG.bridgeY - 20, 1.0);
+    drawTree(40, CANVAS_HEIGHT - 60, 0.9);
+    drawTree(CANVAS_WIDTH-40, 60, 0.9);
+
+    // 2. River
+    ctx.fillStyle = '#3b82f6';
+    ctx.fillRect(0, MAP_CONFIG.bridgeY - MAP_CONFIG.riverHeight/2, CANVAS_WIDTH, MAP_CONFIG.riverHeight);
+    
+    // River Foam
+    ctx.fillStyle = '#93c5fd';
+    ctx.fillRect(0, MAP_CONFIG.bridgeY - MAP_CONFIG.riverHeight/2, CANVAS_WIDTH, 2);
+    ctx.fillRect(0, MAP_CONFIG.bridgeY + MAP_CONFIG.riverHeight/2 - 2, CANVAS_WIDTH, 2);
+
+    // 3. Bridges
+    ctx.fillStyle = '#78350f'; // Wood
+    // Left Bridge
+    const bridgeY = MAP_CONFIG.bridgeY - MAP_CONFIG.riverHeight/2 - 5;
+    const bridgeH = MAP_CONFIG.riverHeight + 10;
+    
+    ctx.fillRect(CANVAS_WIDTH/2 - MAP_CONFIG.laneOffset - MAP_CONFIG.bridgeWidth/2, bridgeY, MAP_CONFIG.bridgeWidth, bridgeH);
+    // Right Bridge
+    ctx.fillRect(CANVAS_WIDTH/2 + MAP_CONFIG.laneOffset - MAP_CONFIG.bridgeWidth/2, bridgeY, MAP_CONFIG.bridgeWidth, bridgeH);
+
+    // Bridge Planks details
+    ctx.fillStyle = '#92400e';
+    for(let y = bridgeY; y < bridgeY + bridgeH; y+=5) {
+        ctx.fillRect(CANVAS_WIDTH/2 - MAP_CONFIG.laneOffset - MAP_CONFIG.bridgeWidth/2, y, MAP_CONFIG.bridgeWidth, 2);
+        ctx.fillRect(CANVAS_WIDTH/2 + MAP_CONFIG.laneOffset - MAP_CONFIG.bridgeWidth/2, y, MAP_CONFIG.bridgeWidth, 2);
+    }
+
+    // 4. Deployment Boundaries (Visual aid when dragging)
+    if (selectedCard) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+        ctx.fillRect(0, MAP_CONFIG.bridgeY + 30, CANVAS_WIDTH, CANVAS_HEIGHT);
+        
+        ctx.strokeStyle = '#fff';
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.moveTo(0, MAP_CONFIG.bridgeY + 30);
+        ctx.lineTo(CANVAS_WIDTH, MAP_CONFIG.bridgeY + 30);
+        ctx.stroke();
+        ctx.setLineDash([]);
+    }
+
+    // 5. Entities (Sort by Y so lower units overlap higher ones)
+    entities.sort((a,b) => a.y - b.y);
+    entities.forEach(e => e.draw(ctx));
+
+    // 6. Projectiles
+    projectiles.forEach(p => p.draw(ctx));
+
+    // 7. Particles - vibrant effect with bright green
+    particles.forEach(p => {
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = p.color || '#22c55e';
+        const size = 4 + (1 - p.life) * 2;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, size, 0, Math.PI*2);
+        ctx.fill();
+        ctx.globalAlpha = 1.0;
+    });
+
+    // Draw pause overlay text
+    if (gamePaused) {
+        ctx.globalAlpha = 0.3;
+        ctx.fillStyle = '#000';
+        ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+        ctx.globalAlpha = 1.0;
+    }
+}
+
+// --- Input & Game Control ---
+
+function handleInput(e) {
+    if (!gameRunning || !selectedCard || gamePaused) return;
+
+    // Support both mouse and touch events
+    const isTouch = e.touches && e.touches.length > 0;
+    const clientX = isTouch ? e.touches[0].clientX : e.clientX;
+    const clientY = isTouch ? e.touches[0].clientY : e.clientY;
+
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = CANVAS_WIDTH / rect.width;
+    const scaleY = CANVAS_HEIGHT / rect.height;
+
+    const clickX = (clientX - rect.left) * scaleX;
+    const clickY = (clientY - rect.top) * scaleY;
+
+    // Check bounds (Player side only)
+    if (clickY > MAP_CONFIG.bridgeY + 30) {
+        // Spawn
+        const cost = UNIT_TYPES[selectedCard].cost;
+        if (elixir >= cost) {
+            spawnUnit(selectedCard, TEAMS.PLAYER, clickX, clickY);
+            elixir -= cost;
+            updateUI();
+            
+            // Deselect
+            selectedCard = null;
+            document.querySelectorAll('.card').forEach(c => c.classList.remove('selected'));
+        } else {
+            spawnFloater("Not enough Elixir!", clickX, clickY, '#ef4444');
+        }
+    } else {
+        spawnFloater("Invalid Position!", clickX, clickY, '#ef4444');
+    }
+}
+
+function spawnUnit(typeKey, team, x, y) {
+    // Spell units (Fireball, Arrow) - instant damage
+    if (UNIT_TYPES[typeKey].isSpell) {
+        const spell = UNIT_TYPES[typeKey];
+        // Create projectile that travels and explodes
+        const dummySource = { x, y, team, size: 0 };
+        const targetX = team === TEAMS.PLAYER ? CANVAS_WIDTH/2 : CANVAS_WIDTH/2;
+        const targetY = team === TEAMS.PLAYER ? 50 : CANVAS_HEIGHT - 50;
+        projectiles.push(new Projectile(dummySource, { x: targetX, y: targetY, size: spell.aoe || 20, isDummy: true }, spell.dmg, spell.aoe));
+        
+        // Spawn particle effect at cast location
+        for(let i = 0; i < 8; i++) {
+            particles.push({
+                x, y, life: 1.0,
+                vx: (Math.random()-0.5)*3,
+                vy: (Math.random()-0.5)*3,
+                color: spell.color
+            });
+        }
+        return;
+    }
+    
+    // Spawn multiple if skeleton army
+    if (typeKey === 'SKELETON') {
+        for(let i=0; i<3; i++) {
+            addEntity(new Unit(team, typeKey, x + (Math.random()-0.5)*30, y + (Math.random()-0.5)*30));
+        }
+    } else {
+        addEntity(new Unit(team, typeKey, x, y));
+    }
+}
+
+function addEntity(ent) {
+    entities.push(ent);
+    // Spawn effect
+    particles.push({x: ent.x, y: ent.y, life: 1, vx:0, vy:0, color: '#fff'});
+}
+
+function selectCard(cardType, el) {
+    if (elixir < UNIT_TYPES[cardType].cost) {
+        spawnFloater("Not enough Elixir!", el.offsetLeft + 40, canvas.getBoundingClientRect().top + canvas.offsetHeight - 60, '#ef4444');
+        return;
+    }
+    
+    if (selectedCard === cardType) {
+        selectedCard = null;
+        el.classList.remove('selected');
+    } else {
+        document.querySelectorAll('.card').forEach(c => c.classList.remove('selected'));
+        selectedCard = cardType;
+        el.classList.add('selected');
+    }
+}
+
+// --- UI Helpers ---
+
+function renderCards() {
+    const dock = document.getElementById('card-dock');
+    dock.innerHTML = '';
+    
+    DECK.forEach(key => {
+        const u = UNIT_TYPES[key];
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.innerHTML = `
+            <div class="card-cost">${u.cost}</div>
+            <div class="card-img">${u.icon}</div>
+            <div class="card-name">${u.name}</div>
+        `;
+        card.onclick = () => selectCard(key, card);
+        dock.appendChild(card);
+    });
+}
+
+function updateUI() {
+    document.getElementById('elixir-fill').style.width = (elixir * 10) + '%';
+    document.getElementById('elixir-text').innerText = elixir + '/10';
+    
+    // Grey out expensive cards
+    const cards = document.querySelectorAll('.card');
+    cards.forEach((c, i) => {
+        const cost = UNIT_TYPES[DECK[i]].cost;
+        if (cost > elixir) c.classList.add('disabled');
+        else c.classList.remove('disabled');
+    });
+}
+
+function spawnFloater(text, x, y, color) {
+    // Map internal coords to screen coords
+    const rect = canvas.getBoundingClientRect();
+    const sx = (x / CANVAS_WIDTH) * rect.width;
+    const sy = (y / CANVAS_HEIGHT) * rect.height;
+
+    const el = document.createElement('div');
+    el.className = 'floater';
+    el.innerText = text;
+    el.style.left = (sx + rect.left) + 'px';
+    el.style.top = (sy + rect.top) + 'px';
+    el.style.color = color;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 1000);
+}
+
+function endGame(msg) {
+    gameRunning = false;
+    document.getElementById('msg-title').innerText = msg;
+    document.getElementById('msg-desc').innerText = "Game Over";
+    document.getElementById('message-overlay').style.display = 'block';
+}
+
+function togglePause() {
+    if (!gameRunning) return;
+    gamePaused = !gamePaused;
+    document.getElementById('pause-overlay').style.display = gamePaused ? 'block' : 'none';
+    
+    if (gamePaused) {
+        document.getElementById('msg-title').innerText = 'PAUSED';
+        document.getElementById('msg-desc').innerHTML = '<button class="btn" onclick="togglePause()">RESUME</button>';
+        document.getElementById('message-overlay').style.display = 'block';
+    } else {
+        document.getElementById('message-overlay').style.display = 'none';
+    }
+}
+
+</script>
+</body>
+</html>
